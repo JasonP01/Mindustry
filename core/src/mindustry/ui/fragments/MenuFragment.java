@@ -146,6 +146,7 @@ public class MenuFragment{
             maps = new MobileButton(Icon.download, "@loadgame", () -> checkPlay(ui.load::show)),
             join = new MobileButton(Icon.add, "@joingame", () -> checkPlay(ui.join::show)),
             editor = new MobileButton(Icon.terrain, "@editor", () -> checkPlay(ui.maps::show)),
+            balancing = new MobileButton(Icon.file, "@balancing", () -> ui.balancing.show()),
             tools = new MobileButton(Icon.settings, "@settings", ui.settings::show),
             mods = new MobileButton(Icon.book, "@mods", ui.mods::show),
             exit = new MobileButton(Icon.exit, "@quit", () -> Core.app.exit()),
@@ -166,6 +167,7 @@ public class MenuFragment{
             container.row();
 
             container.add(editor);
+            container.add(balancing);
             container.add(tools);
             container.add(mods);
             // add even custom buttons (before the exit button)
@@ -182,8 +184,9 @@ public class MenuFragment{
             container.add(join);
             container.row();
             container.add(editor);
-            container.add(tools);
+            container.add(balancing);
             container.row();
+            container.add(tools);
             container.add(mods);
             // add custom buttons
             for(int i = 0; i < customs.size; i++){
