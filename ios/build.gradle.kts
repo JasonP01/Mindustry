@@ -74,5 +74,5 @@ configure<org.robovm.gradle.RoboVMPluginExtension>{
 
     iosSignIdentity = project.findProperty("signIdentity") as String?
     iosProvisioningProfile = project.findProperty("provisioningProfile") as String?
-    setIosSkipSigning(false)
+    setIosSkipSigning(true)
 }

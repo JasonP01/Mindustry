@@ -10,7 +10,11 @@ public class ModClassLoader extends ClassLoader{
     private ThreadLocal<Boolean> inChild = Threads.local(() -> Boolean.FALSE);
 
     static{
-        registerAsParallelCapable();
+        try{
+            registerAsParallelCapable();
+        }catch(Throwable ignore){
+            //not available on RoboVM
+        }
     }
 
     public ModClassLoader(ClassLoader parent){
