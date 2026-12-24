@@ -27,6 +27,12 @@ sourceSets{
         java.setSrcDirs(listOf("src/net/java"))
     }
 
+    //compiles the iOS scripting classes directly, since the rest of the iOS module needs RoboVM
+    create("iosTest"){
+        java.setSrcDirs(listOf("src/ios/java", "../ios/src"))
+        java.include("mindustry/iostest/**", "mindustry/ios/scripts/**")
+    }
+
     create("benchmark"){
         java.setSrcDirs(listOf("src/benchmark/java"))
     }
@@ -48,7 +54,7 @@ val androidSignature = configurations.create("androidSignature"){
 }
 
 configurations{
-    for(name in listOf("test", "clientTest", "serverTest")){
+    for(name in listOf("test", "clientTest", "serverTest", "iosTest")){
         named("${name}Implementation"){ extendsFrom(testCommon) }
         named("${name}RuntimeOnly"){ extendsFrom(testCommonRuntime) }
     }
@@ -76,6 +82,9 @@ dependencies{
     "serverTestImplementation"(project(":server"))
     "serverTestImplementation"("com.github.Anuken:backend-headless:frog")
     "serverTestImplementation"("org.jline:jline:4.0.0")
+
+    //iOS scripting tests
+    "iosTestImplementation"("com.github.Anuken:backend-headless:frog")
 
     //server + real client tests: everything the server tests have. The client runs in a child process, see DriverClient
     "netTestImplementation"(files(sourceSets["serverTest"].runtimeClasspath))
@@ -253,6 +262,31 @@ tasks.register<Test>("serverTest"){
     }
 }
 
+//Runs the iOS scripting classes in a headless game that can't generate bytecode. Does not need a Mac. Run with: gradle tests:iosTest
+tasks.register<Test>("iosTest"){
+    group = "verification"
+    description = "Runs iOS scripting tests in a headless game under iOS restrictions."
+
+    testClassesDirs = sourceSets["iosTest"].output.classesDirs
+    classpath = sourceSets["iosTest"].runtimeClasspath
+
+    //one game per JVM: Vars and Core are static
+    forkEvery = 1
+    maxParallelForks = 1
+    outputs.upToDateWhen{ false }
+    outputs.cacheIf{ false }
+    useJUnitPlatform()
+    workingDir = file("../core/assets")
+
+    jvmArgs = listOf("-XX:+HeapDumpOnOutOfMemoryError")
+    systemProperty("iostest.data.dir", layout.buildDirectory.dir("ios_test_data").get().asFile.absolutePath)
+
+    testLogging{
+        exceptionFormat = TestExceptionFormat.FULL
+        showStandardStreams = true
+    }
+}
+
 //Runs the desktop client in a window. Linux only. Needs a display: uses $DISPLAY if set, otherwise starts a private Xvfb.
 //Rendering is done in software (Mesa llvmpipe), no GPU needed. Required packages on Debian/Ubuntu: xvfb libgl1-mesa-dri libglx-mesa0
 //Run with: gradle tests:clientTest
@@ -365,4 +399,5 @@ tasks.register("testAll"){
     dependsOn("clientTest")
     dependsOn("serverTest")
     dependsOn("netTest")
+    dependsOn("iosTest")
 }

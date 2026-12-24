@@ -31,6 +31,7 @@ public class ScriptMainGenerator{
         Sounds.class, Musics.class, Call.class, Texture.class, Pixmap.class, I18NBundle.class, Interval.class, DataInput.class, DataOutput.class,
         DataInputStream.class, DataOutputStream.class, Integer.class, Float.class, Double.class, Long.class, Boolean.class, Short.class, Byte.class, Character.class);
         Seq<String> nopackage = Seq.with("java.lang", "java");
+        Seq<String> extraPackages = Seq.with("mindustry.ios.scripts");
 
         Seq<Class<?>> classes = Seq.withArrays(
             getClasses("mindustry"),
@@ -63,6 +64,11 @@ public class ScriptMainGenerator{
             if(used.contains(type.getPackage().getName()) || nopackage.contains(s -> type.getName().startsWith(s))) continue;
             result.append("importPackage(Packages.").append(type.getPackage().getName()).append(")\n");
             used.add(type.getPackage().getName());
+        }
+
+        for(String pkg : extraPackages){
+            result.append("importPackage(Packages.").append(pkg).append(")\n");
+            used.add(pkg);
         }
 
         Log.info("Imported @ packages.", used.size);
