@@ -33,6 +33,10 @@
         <pattern>org.apache.harmony.security.provider.crypto.CryptoProvider</pattern>
         <pattern>org.robovm.apple.foundation.NSKeyValueCoder</pattern>
     </forceLinkClasses>
+    <exportedSymbols>
+        <symbol>rvmProxyCreateProxyClass</symbol>
+        <symbol>rvmThrow</symbol>
+    </exportedSymbols>
     <libs>
         <lib>z</lib>
     </libs>

@@ -13,7 +13,7 @@ val versionNumber = providers.gradleProperty("versionNumber").get()
 val versionType = providers.gradleProperty("versionType").get()
 
 val buildVersion = rootProject.extra["buildVersion"] as String
-val rhinoVersion = "32395f942976a6d1d21ec9877664554cd5762306"
+val rhinoVersion = "51eca9930c898856dd78a324851d01ce455063b5"
 
 sourceSets.main{
     java.setSrcDirs(listOf("src/", layout.buildDirectory.dir("generated/sources/annotationProcessor/java/main")))

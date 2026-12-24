@@ -37,6 +37,8 @@ public class IOSLauncher extends IOSApplication.Delegate{
             Scl.setAddition(-0.5f);
         }
 
+        JavaAdapter.adapterFactory = new IOSAdapterFactory();
+
         return new IOSApplication(new ClientLauncher(){
 
             @Override
