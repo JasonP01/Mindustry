@@ -3,66 +3,53 @@ package mindustry.mod.balance;
 import arc.*;
 import arc.graphics.*;
 import arc.scene.event.*;
-import arc.scene.style.*;
 import arc.scene.ui.*;
 import arc.scene.ui.layout.*;
 import arc.struct.*;
 import arc.util.*;
 import mindustry.gen.*;
 import mindustry.graphics.*;
-import mindustry.mod.data.*;
 import mindustry.ui.*;
 import mindustry.ui.dialogs.*;
 
 import static mindustry.Vars.*;
 
 public class BalanceDialog extends BaseDialog{
-    private static final Table categories = new Table();
-    private final String settingsKey = "balancepatches-enabled";
-    private final String feedbackURL = "https://github.com/MindustryBalancing/Balance-Patches"; //TODO
+    private static final String feedbackURL = "https://github.com/Mindustry-Balancing/Balance-Patches";
 
-    private final Seq<BalancePatch> patches = new Seq<>();
-    private final ObjectSet<String> enabled = new ObjectSet<>();
-
-    /** Set this to whatever triggers the repo download; should end by calling setPatches(). */
-    public @Nullable Runnable refresher;
-
+    /** Whether the list was downloaded since the game was started. */
+    private boolean refreshed;
     private TextField searchField;
     private @Nullable String searchString, categoryFilter;
-    private Table list;
+    private Table list, categories;
+    private Cell<ScrollPane> categoryCell;
 
     public BalanceDialog(){
         super("@balance"); //title is not displayed
 
-        for(String id : Core.settings.getString(settingsKey, "").split(",")){
-            if(!id.isEmpty()) enabled.add(id);
-        }
-
         shown(() -> {
             searchString = null;
+            categoryFilter = null;
             searchField.setText("");
+            rebuildButtons();
+            rebuildCategories();
             rebuild();
+            if(!refreshed || balance.all().isEmpty()) downloadPatches();
         });
 
         makeButtonOverlay();
         titleTable.remove();
 
-        addCloseButton();
-        buttons.button("@balance.disableall", Icon.cancel, () -> {
-            enabled.clear();
-            save();
-            rebuild();
-        }).size(210f, 64f);
-        buttons.button("@balance.refresh", Icon.refresh, () -> {
-            if(refresher != null) refresher.run();
-        }).size(210f, 64f);
+        addCloseListener();
+        rebuildButtons();
+        onResize(this::rebuildButtons);
 
         Table top = new Table();
-        top.defaults().size(50f).pad(4f);
+        top.defaults().height(50f).pad(4f);
         top.table(Styles.grayPanel, t -> {
             t.margin(8f);
             t.add("@balance").color(Pal.accent);
-        }).height(50f);
+        });
         top.add().growX();
         top.button("@balance.feedback", Icon.link, Styles.grayt, () -> Core.app.openURI(feedbackURL))
         .marginLeft(10f).size(200f, 50f).pad(4f);
@@ -81,63 +68,66 @@ public class BalanceDialog extends BaseDialog{
             searchField.setMessageText("@search");
         }).growX().row();
 
-        cont.pane(t -> list = t).grow().top();
+        categories = new Table();
+        categoryCell = cont.pane(Styles.noBarPane, categories).scrollY(false).growX();
+        cont.row();
+
+        cont.pane(t -> list = t).scrollX(false).grow().top();
     }
 
-    /** Call when the downloaded patch list changes. */
-    public void setPatches(Seq<BalancePatch> newPatches){
-        newPatches.each(BalancePatch::sanitize);
-        patches.set(newPatches);
-        //forget selections for patches that no longer exist
-        // enabled.removeAll((id -> !patches.contains(p -> p.id.equals(id))));
-        save();
-        if(isShown()) rebuild();
+    private void rebuildButtons(){
+        buttons.clearChildren();
+        buttons.defaults().size(Core.graphics.isPortrait() ? 150f : 210f, 64f);
+
+        buttons.button("@back", Icon.left, this::hide);
+        buttons.button("@balance.disableall", Icon.cancel, () -> {
+            balance.disableAll();
+            rebuild();
+        });
+        buttons.button("@balance.refresh", Icon.refresh, this::downloadPatches);
     }
 
     private void rebuildCategories(){
         categories.clearChildren();
         categories.left().defaults().height(40f).pad(2f);
 
-        categories.button("@balance.category.all", (Drawable)Styles.grayTogglei, () -> { categoryFilter = null; rebuild(); })
-        .checked(b -> categoryFilter == null).minWidth(80f);
+        Seq<String> names = new Seq<>();
+        for(BalancePatch p : balance.all()){
+            if(!p.category.isEmpty()) names.addUnique(p.category);
+        }
+        names.sort();
 
-        ObjectSet<String> seen = new ObjectSet<>();
-        for(BalancePatch p : patches){
-            if(p.category.isEmpty() || !seen.add(p.category)) continue;
-            String c = p.category;
-            categories.button(c, (Drawable)Styles.grayTogglei, () -> { categoryFilter = c; rebuild(); })
-            .checked(b -> c.equals(categoryFilter)).minWidth(80f);
+        if(categoryFilter != null && !names.contains(categoryFilter)) categoryFilter = null;
+        //without a fixed height, this gets squashed on small screens
+        categoryCell.height(names.isEmpty() ? 0f : 44f);
+        cont.invalidateHierarchy();
+        if(names.isEmpty()) return;
+
+        addCategory("@balance.category.all", null);
+        for(String name : names){
+            addCategory(name, name);
         }
     }
 
-    /** What actually gets applied, in the correct order (last one wins). */
-    public Seq<BalancePatch> getActivePatches(){
-        return patches.select(p -> enabled.contains(p.id)).sort(BalancePatch.applyOrder);
+    private void addCategory(String text, @Nullable String category){
+        categories.button(text, Styles.flatTogglet, () -> {
+            categoryFilter = category;
+            rebuild();
+        }).checked(b -> Structs.eq(categoryFilter, category)).minWidth(80f).get().getLabelCell().pad(0f, 10f, 0f, 10f);
     }
 
-    public boolean hasActivePatches(){
-        return enabled.size > 0;
-    }
-
-    private void downloadPatches() {
+    private void downloadPatches(){
+        refreshed = true;
         ui.loadfrag.show("@balance.downloading");
-        BalancePatchLoader.load(list -> {
+        BalancePatchLoader.load((result, complete) -> {
             ui.loadfrag.hide();
-            setPatches(list);
+            balance.set(result, complete);
+            rebuildCategories();
+            rebuild();
         }, err -> {
             ui.loadfrag.hide();
             ui.showException(err);
         });
-    }
-
-    private void toggle(BalancePatch p){
-        if(!enabled.add(p.id)) enabled.remove(p.id);
-        save();
-        rebuild();
-    }
-
-    private void save(){
-        Core.settings.put(settingsKey, enabled.toSeq().toString(","));
     }
 
     private void rebuild(){
@@ -145,8 +135,8 @@ public class BalanceDialog extends BaseDialog{
         list.clearChildren();
         list.marginBottom(70f);
 
-        Seq<BalancePatch> active = getActivePatches();
-        Seq<BalancePatch> sorted = patches.copy().sort(BalancePatch.applyOrder);
+        Seq<BalancePatch> active = balance.active();
+        Seq<BalancePatch> sorted = balance.all().copy().sort(BalancePatch.applyOrder);
         boolean any = false;
 
         for(BalancePatch p : sorted){
@@ -154,7 +144,7 @@ public class BalanceDialog extends BaseDialog{
             if(categoryFilter != null && !categoryFilter.equals(p.category)) continue;
             any = true;
 
-            boolean on = enabled.contains(p.id);
+            boolean on = balance.isEnabled(p);
             int order = active.indexOf(p);
 
             list.table(Styles.grayPanel, row -> {
@@ -166,7 +156,7 @@ public class BalanceDialog extends BaseDialog{
 
                 row.table(info -> {
                     info.left().defaults().left();
-                    info.add(p.author == null ? p.name : p.name + " [gray]by " + p.author).row();
+                    info.add(p.author == null ? p.name : p.name + " [gray]by " + p.author).wrap().growX().row();
                     if(p.description != null && !p.description.isEmpty()){
                         info.add(p.description).color(Color.lightGray).wrap().growX().row();
                     }
@@ -178,7 +168,10 @@ public class BalanceDialog extends BaseDialog{
                     if(on) side.add("#" + (order + 1)).color(Pal.accent);
                 }).padLeft(10f);
 
-                row.clicked(() -> toggle(p));
+                row.clicked(() -> {
+                    balance.toggle(p);
+                    rebuild();
+                });
             }).growX().minHeight(70f).pad(3f).row();
         }
 

@@ -24,6 +24,7 @@ import mindustry.logic.*;
 import mindustry.maps.*;
 import mindustry.maps.Map;
 import mindustry.mod.*;
+import mindustry.mod.balance.*;
 import mindustry.net.*;
 import mindustry.service.*;
 import mindustry.type.*;
@@ -278,6 +279,8 @@ public class Vars implements Loadable{
     public static GlobalVars logicVars;
     public static MapEditor editor;
     public static DataAssetCache assetCache;
+    /** downloaded and enabled balance patches */
+    public static BalancePatches balance;
     public static GameService service = new GameService();
     public static Universe universe;
     public static Maps maps;
@@ -376,6 +379,8 @@ public class Vars implements Loadable{
         });
 
         assetCache.load();
+        balance = new BalancePatches();
+        balance.load();
         mods.load();
         maps.load();
     }
